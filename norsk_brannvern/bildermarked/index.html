@@ -2,7 +2,7 @@
 <html lang="no">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ED1C24">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="NB-bildeapp">
@@ -378,9 +378,11 @@ html{background:#eef0f4}
 .card .tag{color:var(--red-deep)}
 select.in{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2300205B' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")}
 select.in option{background:#fff;color:var(--ink)}
+.demo{background:#FFD400;color:#00205B;font:700 12px/1.2 var(--sans);letter-spacing:1.5px;text-transform:uppercase;text-align:center;padding:calc(6px + env(safe-area-inset-top)) 12px 6px}
 </style>
 </head>
 <body>
+<div class="demo">Demo – bildene sendes ikke ennå</div>
 <div class="app">
 
 <!-- ================= SEND ================= -->
@@ -473,7 +475,7 @@ select.in option{background:#fff;color:var(--ink)}
       <p class="r-bold">Usikker? Ikke ta bildet.</p>
       <p class="r-small">Angrer noen? Si fra til Marked, så sletter vi det.<br><i>Vi lagrer navnet ditt og det du sender. Bare Marked ser det.</i></p></div></div>
       <label class="consent">
-        <span class="txt">Kunden er OK med at bildene brukes i markedsføring<small>Spør om lov. Ingen barn, adresser eller koder.</small></span>
+        <span class="txt">Bildene kan brukes i markedsføring<small>Sjekket med kunde dersom aktuelt.</small></span>
         <span class="sw"><input type="checkbox" id="consent"><span></span></span>
       </label>
     </div>
@@ -561,7 +563,7 @@ select.in option{background:#fff;color:var(--ink)}
 <div class="lb" id="lb" onclick="this.classList.remove('show')"><img id="lbImg" alt=""></div>
 
 <script>
-const CATS = ["Brannslukkere","Brannslanger","Brannalarm og røykvarslere","Nødlys og ledelys","Skilting og merking","Branntetting","Kurs og opplæring","Befaring og rådgivning","Annet"];
+const CATS = ["BTA","Årskontroll","Kurs/opplæring","Rådgivning","Messe/stand","Annet"];
 const MAX = 10;
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
@@ -583,11 +585,11 @@ function demo(bg, fg, kind){
 }
 const H = 3600e3;
 let subs = [
-  {name:"Ola Nordmann",place:"Borettslaget Solsiden",cats:["Brannslukkere","Skilting og merking"],desc:"Byttet 12 slukkere i garasjeanlegget og satte opp nye skilt.",time:Date.now()-5*H,
+  {name:"Ola Nordmann",place:"Borettslaget Solsiden",cats:["Årskontroll"],desc:"Byttet 12 slukkere i garasjeanlegget og satte opp nye skilt.",time:Date.now()-5*H,
    photos:[demo("#ED1C24","#fff","slukker"),demo("#f1f1f3","#ED1C24","skilt"),demo("#C9141B","#fff","slukker")]},
-  {name:"Kari Hansen",place:"Kontorbygg, Lysaker",cats:["Nødlys og ledelys"],desc:"Årlig kontroll av nødlys i alle trappeoppganger.",time:Date.now()-28*H,
+  {name:"Kari Hansen",place:"Kontorbygg, Lysaker",cats:["Årskontroll"],desc:"Årlig kontroll av nødlys i alle trappeoppganger.",time:Date.now()-28*H,
    photos:[demo("#00205B","#fff","lys"),demo("#f1f1f3","#00205B","lys")]},
-  {name:"Ola Nordmann",place:"Sameiet Bjølsen",cats:["Kurs og opplæring"],desc:"Brannvernkurs for styret, 14 deltakere.",time:Date.now()-76*H,
+  {name:"Ola Nordmann",place:"Sameiet Bjølsen",cats:["Kurs/opplæring"],desc:"Brannvernkurs for styret, 14 deltakere.",time:Date.now()-76*H,
    photos:[demo("#FDECEC","#ED1C24","kurs")]}
 ];
 
@@ -784,7 +786,7 @@ function renderBank(){
       <div class="tags">${s.cats.map(x=>`<span class="tag">${esc(x)}</span>`).join("")}</div>
       ${s.desc?`<p class="desc">${esc(s.desc)}</p>`:""}
       <div class="gal">${s.photos.map(u=>`<img src="${u}" alt="">`).join("")}</div>${s.video?`<span class="vtag">Video</span><div class="vwho">I videoen: ${esc(s.vidWho||"")} · samtykke bekreftet</div><video src="${s.video}" controls playsinline></video>`:""}
-      <div class="ok">${OK}Kunden har godkjent bildebruk</div>
+      <div class="ok">${OK}Kan brukes i markedsføring</div>
     </article>`).join("") : `<div class="empty">Ingen innsendinger matcher filteret.</div>`;
 }
 $('list').addEventListener('click',e=>{ if(e.target.tagName==='IMG'){ $('lbImg').src=e.target.src; $('lb').classList.add('show'); } });
