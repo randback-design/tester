@@ -382,7 +382,6 @@ select.in option{background:#fff;color:var(--ink)}
 </style>
 </head>
 <body>
-<div class="demo">Demo – bildene sendes ikke ennå</div>
 <div class="app">
 
 <!-- ================= SEND ================= -->
@@ -442,7 +441,7 @@ select.in option{background:#fff;color:var(--ink)}
       <div class="pile" id="pile"></div>
     </div>
 
-    <div class="step" id="sVid">
+    <div class="step hidden" id="sVid">
       <div class="lbl"><span class="n">05</span><span class="t">Video</span><span class="opt">Valgfritt</span></div>
       <p class="vid-hook">Vil du skinne på Norsk Brannverns sosiale medier?</p>
       <p class="vid-sub">Send med en kort video av deg selv på jobb.</p>
@@ -471,7 +470,6 @@ select.in option{background:#fff;color:var(--ink)}
         <li><b>Ingen adresser, dørskilt, kodelåser eller nøkkelbokser</b> i bildet.</li>
         <li><b>Vis jobben, ikke problemet.</b> Ikke ta bilder som viser svakheter i kundens sikkerhet.</li>
       </ol>
-      <p class="r-extra"><b>Filmer du en kunde?</b> Bare hvis kunden selv har lyst. Få et tydelig ja, og skriv inn navnet.</p>
       <p class="r-bold">Usikker? Ikke ta bildet.</p>
       <p class="r-small">Angrer noen? Si fra til Marked, så sletter vi det.<br><i>Vi lagrer navnet ditt og det du sender. Bare Marked ser det.</i></p></div></div>
       <label class="consent">
@@ -552,7 +550,6 @@ select.in option{background:#fff;color:var(--ink)}
         <li><b>Ingen adresser, dørskilt, kodelåser eller nøkkelbokser</b> i bildet.</li>
         <li><b>Vis jobben, ikke problemet.</b> Ikke ta bilder som viser svakheter i kundens sikkerhet.</li>
       </ol>
-      <p class="r-extra"><b>Filmer du en kunde?</b> Bare hvis kunden selv har lyst. Få et tydelig ja, og skriv inn navnet.</p>
       <p class="r-bold">Usikker? Ikke ta bildet.</p>
       <p class="r-small">Angrer noen? Si fra til Marked, så sletter vi det.<br><i>Vi lagrer navnet ditt og det du sender. Bare Marked ser det.</i></p>
       <button type="button" class="rok" onclick="closeRules()">Skjønner!</button>
@@ -620,11 +617,12 @@ document.addEventListener('click', e=>{ if(!$('dd').contains(e.target)) toggleDD
 /* ---------- bilder ---------- */
 function addFiles(input){
   const files = Array.from(input.files||[]), room = MAX - photos.length;
-  files.slice(0,room).forEach(f=>photos.push({url:URL.createObjectURL(f), rot:(Math.random()*6-3).toFixed(1), fresh:true}));
+  files.slice(0,room).forEach(f=>photos.push({file:f, url:URL.createObjectURL(f), rot:(Math.random()*6-3).toFixed(1), fresh:true}));
+  job=null;
   if(files.length>room) warn(`Maks ${MAX} bilder – ${files.length-room} ble ikke lagt til`);
   input.value=""; renderPile(); validate();
 }
-function removePhoto(i){ URL.revokeObjectURL(photos[i].url); photos.splice(i,1); renderPile(); validate(); }
+function removePhoto(i){ URL.revokeObjectURL(photos[i].url); photos.splice(i,1); job=null; renderPile(); validate(); }
 function renderPile(){
   $('pile').innerHTML = photos.map((p,i)=>`<div class="snap" style="--r0:${p.rot*3}deg;--r1:${p.rot}deg;${p.fresh?'':'animation:none;transform:rotate('+p.rot+'deg)'}"><img src="${p.url}" alt=""><button type="button" aria-label="Fjern bilde" onclick="removePhoto(${i})">${X}</button></div>`).join("");
   photos.forEach(p=>p.fresh=false);
@@ -659,8 +657,35 @@ function validate(){
 ['name','place','vidName'].forEach(id=>$(id).addEventListener('input',validate));
 $('consent').addEventListener('change',validate);
 
-/* ---------- send (simulert) ---------- */
-function send(){
+/* ---------- send (e-post via /api/send) ---------- */
+const LONG = 2000, QUALITY = 0.85, BATCH_BYTES = 3200000;
+let job = null;
+function loadImg(file){
+  return new Promise((ok,fail)=>{ const u=URL.createObjectURL(file), im=new Image();
+    im.onload=()=>{ URL.revokeObjectURL(u); ok(im); }; im.onerror=()=>{ URL.revokeObjectURL(u); fail(new Error('bilde')); }; im.src=u; });
+}
+async function shrink(file){
+  const im = await loadImg(file);
+  let w=im.naturalWidth, h=im.naturalHeight; const s=Math.min(1, LONG/Math.max(w,h));
+  w=Math.round(w*s); h=Math.round(h*s);
+  const c=document.createElement('canvas'); c.width=w; c.height=h;
+  const g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,w,h); g.drawImage(im,0,0,w,h);
+  let q=QUALITY, blob;
+  do { blob = await new Promise(r=>c.toBlob(r,'image/jpeg',q)); q-=0.1; } while(blob && blob.size>2400000 && q>0.5);
+  if(!blob) throw new Error('bilde');
+  const b64 = await new Promise((ok,fail)=>{ const fr=new FileReader(); fr.onload=()=>ok(String(fr.result).split(',')[1]); fr.onerror=fail; fr.readAsDataURL(blob); });
+  return {size:blob.size, data:b64};
+}
+function post(body, onProg){
+  return new Promise((ok,fail)=>{
+    const x=new XMLHttpRequest(); x.open('POST','/api/send'); x.setRequestHeader('Content-Type','application/json'); x.timeout=120000;
+    x.upload.onprogress=e=>{ if(e.lengthComputable) onProg(e.loaded/e.total); };
+    x.onload=()=>{ let j={}; try{ j=JSON.parse(x.responseText); }catch(e){} (x.status>=200&&x.status<300&&j.ok)?ok():fail(new Error(j.error||('HTTP '+x.status))); };
+    x.onerror=()=>fail(new Error('nett')); x.ontimeout=()=>fail(new Error('tidsavbrudd'));
+    x.send(JSON.stringify(body));
+  });
+}
+async function send(){
   const btn=$('send'); if(btn.classList.contains('busy')) return;
   const miss=missing();
   if(miss.length){
@@ -675,25 +700,45 @@ function send(){
   const name=nameEl.value.trim(), n=photos.length;
   store.set('nb_navn',name);
   btn.classList.add('busy'); btn.classList.remove('ready');
-  let p=0;
-  const iv=setInterval(()=>{
-    p=Math.min(100,p+3+Math.random()*6);
-    $('fill').style.width=p+"%";
-    $('sendLab').textContent=`Sender ${Math.min(n,Math.floor(p/100*n)+1)} av ${n} …`;
-    $('status').textContent="Du kan legge bort telefonen – vi fullfører i bakgrunnen.";
-    if(p>=100){
-      clearInterval(iv);
-      subs.unshift({name,place:$('place').value.trim(),cats:[...selected],desc:$('desc').value.trim(),time:Date.now(),photos:photos.map(x=>x.url),video:video?video.url:null,vidWho:video?$('vidName').value.trim():''}); const hadVid=!!video; video=null;
-      total+=n; store.set('nb_total',String(total));
-      $('tyTitle').textContent=`Takk, ${name.split(' ')[0]}!`;
-      $('tyText').textContent=`${n} bilde${n>1?'r':''}${hadVid?' og en video':''} er på vei til Marked – og Marked er glad!`;
-      $('tyTot').textContent=`${total} bilde${total===1?'':'r'} delt fra deg totalt`;
-      setTimeout(()=>{ $('thanks').classList.add('show'); startHearts(); },250);
+  const fill=p=>$('fill').style.width=Math.round(p*100)+"%";
+  const lab=t=>$('sendLab').textContent=t;
+  clearTimeout(warnT);
+  $('status').classList.remove('warn');
+  $('status').textContent="Ikke lukk appen før bildene er sendt.";
+  try{
+    if(!job){
+      const imgs=[];
+      for(let i=0;i<n;i++){ lab(`Gjør klar bilde ${i+1} av ${n} …`); fill(0.15*(i+1)/n); const s=await shrink(photos[i].file); s.nr=String(i+1); imgs.push(s); }
+      const batches=[]; let cur=[], sz=0;
+      imgs.forEach(im=>{ if(cur.length && sz+im.size>BATCH_BYTES){ batches.push(cur); cur=[]; sz=0; } cur.push(im); sz+=im.size; });
+      if(cur.length) batches.push(cur);
+      job={batches, done:0};
     }
-  },140);
+    const B=job.batches.length, base={name, place:$('place').value.trim(), cats:[...selected], desc:$('desc').value.trim(), consent:$('consent').checked, total:n, parts:B};
+    for(let i=job.done;i<B;i++){
+      lab(B>1?`Sender del ${i+1} av ${B} …`:`Sender ${n} bilde${n>1?'r':''} …`);
+      await post({...base, part:i+1, images:job.batches[i].map(x=>({nr:x.nr, data:x.data}))}, f=>fill(0.15+0.85*(i+f)/B));
+      job.done=i+1; fill(0.15+0.85*(i+1)/B);
+    }
+  }catch(e){
+    console.error(e);
+    btn.classList.remove('busy'); fill(0);
+    $('sendLab').innerHTML=`Prøv igjen <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>`;
+    validate();
+    const s=$('status'); s.classList.add('warn');
+    s.textContent = job&&job.done ? `Fikk ikke sendt alt (${job.done} av ${job.batches.length} deler kom fram). Sjekk nettet og trykk «Prøv igjen».` : "Fikk ikke sendt. Sjekk nettet og trykk «Prøv igjen».";
+    return;
+  }
+  job=null;
+  subs.unshift({name,place:$('place').value.trim(),cats:[...selected],desc:$('desc').value.trim(),time:Date.now(),photos:photos.map(x=>x.url),video:null,vidWho:''});
+  total+=n; store.set('nb_total',String(total));
+  $('tyTitle').textContent=`Takk, ${name.split(' ')[0]}!`;
+  $('tyText').textContent=`${n} bilde${n>1?'r':''} er på vei til Marked – og Marked er glad!`;
+  $('tyTot').textContent=`${total} bilde${total===1?'':'r'} delt fra deg totalt`;
+  setTimeout(()=>{ $('thanks').classList.add('show'); startHearts(); },250);
 }
 function reset(){
-  photos=[]; selected.clear();
+  photos=[]; selected.clear(); job=null;
   $('place').value=""; $('desc').value=""; $('consent').checked=false;
   $('nameHint').classList.remove('hidden');
   const btn=$('send'); btn.classList.remove('busy'); $('fill').style.width="0";
