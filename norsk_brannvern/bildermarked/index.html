@@ -379,6 +379,8 @@ html{background:#eef0f4}
 select.in{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2300205B' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")}
 select.in option{background:#fff;color:var(--ink)}
 .demo{background:#FFD400;color:#00205B;font:700 12px/1.2 var(--sans);letter-spacing:1.5px;text-transform:uppercase;text-align:center;padding:calc(6px + env(safe-area-inset-top)) 12px 6px}
+.send:not(.ready):not(.busy){background:#e2e2e6;color:#8d8d93;box-shadow:none}
+.send:not(.ready):not(.busy) .lab svg{animation:none}
 </style>
 </head>
 <body>
@@ -790,8 +792,20 @@ window.addEventListener('resize',fitHeads);
 if(document.fonts&&document.fonts.ready) document.fonts.ready.then(fitHeads);
 
 /* ---------- tastatur skjuler send-knappen ---------- */
-document.addEventListener('focusin',e=>{ if(e.target.matches('input[type=text],textarea')) document.body.classList.add('typing'); });
-document.addEventListener('focusout',e=>{ setTimeout(()=>{ if(!document.activeElement || !document.activeElement.matches('input[type=text],textarea')) document.body.classList.remove('typing'); },80); });
+// Skjul send-knappen bare når tastaturet faktisk er oppe (skjermen krymper), ikke bare fordi et felt har fokus
+let fullH = window.innerHeight;
+function kbCheck(){
+  const ae=document.activeElement, field=ae && ae.matches && ae.matches('input[type=text],textarea');
+  const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+  if(!field) fullH = Math.max(window.innerHeight, vh);
+  const kb = field && vh < fullH*0.8;
+  document.body.classList.toggle('typing', !!kb);
+}
+if(window.visualViewport){ visualViewport.addEventListener('resize',kbCheck); visualViewport.addEventListener('scroll',kbCheck); }
+window.addEventListener('resize',kbCheck);
+document.addEventListener('focusin',()=>setTimeout(kbCheck,350));
+document.addEventListener('focusout',()=>setTimeout(kbCheck,120));
+document.addEventListener('touchstart',e=>{ const ae=document.activeElement; if(ae && ae.matches && ae.matches('input[type=text],textarea') && !e.target.closest('input,textarea,label,.dd,button')) setTimeout(kbCheck,400); },{passive:true});
 
 /* ---------- hjerter ---------- */
 let heartT=null;
