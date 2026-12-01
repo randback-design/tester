@@ -70,7 +70,7 @@ module.exports = async (req, res) => {
     ["Sendt", when],
   ];
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;color:#151518;max-width:560px">
-<div style="background:#ED1C24;color:#fff;padding:14px 18px;font-weight:bold;font-size:18px">Bilder fra oppdrag${esc(delTxt)}</div>
+<div style="background:#BA0C2F;color:#fff;padding:14px 18px;font-weight:bold;font-size:18px">Bilder fra oppdrag${esc(delTxt)}</div>
 <table style="border-collapse:collapse;width:100%;font-size:15px">${rows.map(([k, v]) =>
   `<tr><td style="padding:8px 12px 8px 0;color:#00205B;font-weight:bold;vertical-align:top;white-space:nowrap;border-bottom:1px solid #E4E4E8">${esc(k)}</td><td style="padding:8px 0;border-bottom:1px solid #E4E4E8;white-space:pre-wrap">${esc(v)}</td></tr>`).join("")}</table>
 <p style="font-size:12px;color:#77777d">Sendt fra NB-bildeapp. Bildene ligger som vedlegg.</p></div>`;
